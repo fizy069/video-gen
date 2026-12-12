@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Photo Presenter Studio</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#163f39" />
+          <path
+            d="M9 28V14a3 3 0 0 1 3-3h13"
+            fill="none"
+            stroke="#c9efac"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <path d="M15 17q0-3 3-2l13 7q3 2 0 4l-13 7q-3 1-3-2" fill="#c9efac" />
+        </svg>
+        <span>Photo Presenter <b>Studio</b></span>
+      </div>
+      <button id="projects" class="plain" data-do="settings">Projects</button>
+      <button id="wallet" data-do="activity" class="plain"></button>
+    </header>
+    <main>
+      <section class="workspace">
+        <div class="row spread">
+          <div class="row">
+            <h1 id="title">Scene editor</h1>
+            <span class="badge">16:9 &nbsp; / &nbsp; 1080p</span>
+          </div>
+          <div id="tools" class="row"></div>
+        </div>
+        <div id="stage"></div>
+        <div class="row spread" id="playbar"></div>
+        <div class="row spread">
+          <h2>Storyboard <small id="count"></small></h2>
+          <span class="muted">One video per photo</span>
+        </div>
+        <div id="strip"></div>
+        <div class="row muted" id="note"></div>
+      </section>
+      <aside>
+        <nav aria-label="Editor steps"></nav>
+        <div id="panel">Loading studio…</div>
+      </aside>
+    </main>
+    <input
+      type="file"
+      id="files"
+      accept="image/png,image/jpeg,image/webp"
+      multiple
+      hidden
+    />
+    <dialog><div id="modal"></div></dialog>
+    <div id="status" role="status" hidden></div>
+  </body>
+</html>
