@@ -85,6 +85,8 @@ class AvatarProvider(Protocol):
         audio_bytes: bytes,
         audio_mime: str,
         resolution: str,
+        duration: int | None = None,
+        aspect_ratio: str | None = None,
     ) -> SubmitResult:
         """Start a talking-presenter job from one portrait and one audio track."""
 

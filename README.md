@@ -58,10 +58,11 @@ per data directory; this is a local single-user tool, not a public service.
 ## Costs, data and recovery
 
 - [FLUX.2 Klein 4B](https://openrouter.ai/black-forest-labs/flux.2-klein-4b)
-  receives a portrait prompt. [HeyGen Avatar 6 Turbo](https://openrouter.ai/heygen/heygen-avatar-6-turbo)
-  receives the approved portrait, narration and motion prompt. The real photos
-  stay local. Pricing lookups do not submit media. Local previews and re-exports
-  are free of provider charges.
+  receives a portrait prompt. [HeyGen Video](https://openrouter.ai/heygen/heygen-video-1)
+  (`768p`, `3:4`, explicit 5–30s duration) receives the approved portrait, narration
+  and motion prompt so OpenRouter holds only the requested clip length rather than a
+  fixed max-duration hold. The real photos stay local. Pricing lookups do not submit
+  media. Local previews and re-exports are free of provider charges.
 - At $0.05/s, four 20-second performances would cost about $4 plus the portrait.
   The app checks live pricing, rounds audio lengths up to whole seconds, and allows
   up to two megapixels for a per-megapixel portrait estimate. The project budget

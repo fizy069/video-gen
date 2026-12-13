@@ -31,12 +31,14 @@ from app.jobs import (
 from app.money import money, money_str
 from app.narration import ENGLISH_VOICES, VOICE_IDS, KokoroNarrator
 from app.pricing import (
+    AVATAR_ASPECT,
     AVATAR_MODEL,
     AVATAR_RESOLUTION,
     IMAGE_ASPECT,
     IMAGE_MODEL,
     quote_avatar,
     quote_image,
+    video_duration,
 )
 from app.prompts import EXPRESSIVENESS, build_motion_prompt, build_presenter_prompt
 from app.providers import (
@@ -921,7 +923,7 @@ class Studio:
             )
         duration = duration_seconds(prepared["audio"])
         try:
-            live_price = self._live_avatar_price(duration)
+            live_price, model = self._live_avatar_offer(duration)
         except (UnknownPricing, ProviderUnavailable) as exc:
             with self._lock:
                 self._expire_quote(quote_id, str(exc))
@@ -929,6 +931,9 @@ class Studio:
                     self._stop_batch(batch_id, str(exc))
                 self.connection.commit()
             raise
+        requested_duration = video_duration(model, duration)
+        supported_aspects = model.get("supported_aspect_ratios") or []
+        requested_aspect = AVATAR_ASPECT if AVATAR_ASPECT in supported_aspects else None
         if live_price > prepared["line_amount"]:
             with self._lock:
                 self._expire_quote(quote_id, "The published price increased.")
@@ -976,6 +981,8 @@ class Studio:
                 audio_bytes=audio_bytes,
                 audio_mime="audio/wav",
                 resolution=AVATAR_RESOLUTION,
+                duration=requested_duration,
+                aspect_ratio=requested_aspect,
             )
         except ProviderUncertain as exc:
             self._settle_uncertain(job_id, exc.message)
@@ -1225,6 +1232,10 @@ class Studio:
         return amount
 
     def _live_avatar_price(self, duration: Decimal):
+        amount, _model = self._live_avatar_offer(duration)
+        return amount
+
+    def _live_avatar_offer(self, duration: Decimal):
         try:
             self.provider.ensure_configured()
             model = self.provider.fetch_video_model(AVATAR_MODEL)
@@ -1238,7 +1249,7 @@ class Studio:
                 f"Current pricing has no {AVATAR_RESOLUTION} per-second rate for {AVATAR_MODEL}, "
                 "so nothing was submitted."
             )
-        return amount
+        return amount, model
 
     def _require_avatar_ready(self, project, sections, kind: str, retake_section: str | None) -> None:
         _require_photo_count(len(sections))

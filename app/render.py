@@ -168,12 +168,28 @@ def render_performance(
     key: KeySettings,
     destination: Path,
 ) -> None:
-    """Key the generated performance and composite it. The original narration is muxed."""
-    duration = float(duration_seconds(narration))
+    """Key the generated performance and composite it.
+
+    Uses the performance's own aligned audio stream when present (preserving exact
+    lip-sync lead-in from models like HeyGen Video 1), falling back to the local
+    narration WAV for video-only performances.
+    """
+    narration_dur = float(duration_seconds(narration))
     streams = probe(performance).get("streams", [])
     video = next((stream for stream in streams if stream["codec_type"] == "video"), None)
-    if not video or abs(float(video.get("duration") or duration_seconds(performance)) - duration) > 0.5:
+    perf_audio = next((stream for stream in streams if stream["codec_type"] == "audio"), None)
+    if not video:
+        raise RenderError("The downloaded performance contains no video stream.")
+    perf_video_dur = float(video.get("duration") or duration_seconds(performance))
+    if perf_video_dur < narration_dur - 0.5 or perf_video_dur > max(narration_dur, 5.0) + 2.0:
         raise RenderError("The downloaded performance does not match the narration length.")
+    if perf_audio is not None:
+        perf_audio_dur = float(perf_audio.get("duration") or perf_video_dur)
+        duration = min(perf_video_dur, perf_audio_dur)
+        audio_map = "1:a:0"
+    else:
+        duration = narration_dur
+        audio_map = "2:a:0"
     frames = max(1, round(duration * FPS))
     graph = performance_filter(placement, camera, key, duration, frames)
     _run(
@@ -191,7 +207,7 @@ def render_performance(
             "-map",
             "[vout]",
             "-map",
-            "2:a:0",
+            audio_map,
             "-t",
             f"{duration:.3f}",
             "-c:v",

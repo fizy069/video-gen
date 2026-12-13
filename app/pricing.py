@@ -5,14 +5,16 @@ from decimal import ROUND_CEILING, Decimal
 from app.money import money
 
 IMAGE_MODEL = "black-forest-labs/flux.2-klein-4b"
-AVATAR_MODEL = "heygen/heygen-avatar-6-turbo"
-AVATAR_RESOLUTION = "1080p"
+AVATAR_MODEL = "heygen/heygen-video-1"
+AVATAR_RESOLUTION = "768p"
+AVATAR_ASPECT = "3:4"
 IMAGE_ASPECT = "3:4"
 
 _RESOLUTION_MARKERS = (
     "480",
     "540",
     "720",
+    "768",
     "1080",
     "1440",
     "2160",
@@ -29,15 +31,37 @@ def billed_seconds(duration: Decimal) -> Decimal:
     return duration.to_integral_value(rounding=ROUND_CEILING)
 
 
+def video_duration(model: dict, duration: Decimal) -> int | None:
+    """Return the discrete duration parameter required by the model, or None if audio-driven."""
+    supported = model.get("supported_durations")
+    if not isinstance(supported, list):
+        return None
+    choices = sorted(int(value) for value in supported if isinstance(value, int) and value > 0)
+    if not choices:
+        return None
+    wanted = int(billed_seconds(duration))
+    for choice in choices:
+        if choice >= wanted:
+            return choice
+    raise ValueError(f"Audio duration ({wanted}s) exceeds the model maximum of {choices[-1]}s.")
+
+
 def quote_avatar(model: dict, duration: Decimal, resolution: str = AVATAR_RESOLUTION) -> Decimal | None:
     try:
         skus = model.get("pricing_skus") or {}
-        if any("minimum" not in label and not _is_per_second(label) for label in skus):
+        if any(
+            "minimum" not in label.lower()
+            and not _is_per_second(label.lower())
+            and not _is_input_image(label.lower())
+            for label in skus
+        ):
             return None
         rate = per_second_rate(skus, resolution)
         if rate is None or rate <= 0:
             return None
-        total = rate * billed_seconds(duration)
+        discrete = video_duration(model, duration)
+        seconds = Decimal(discrete) if discrete is not None else billed_seconds(duration)
+        total = rate * seconds + (_input_image_charge(skus) or Decimal(0))
         minimum = _minimum_charge(skus)
         return money(max(total, minimum or 0))
     except (ArithmeticError, ValueError, TypeError, AttributeError):
@@ -126,6 +150,21 @@ def _quote_image_endpoint(lines: list[dict]) -> Decimal | None:
 
 def _is_per_second(label: str) -> bool:
     return "second" in label
+
+
+def _is_input_image(label: str) -> bool:
+    return "image" in label and "input" in label
+
+
+def _input_image_charge(skus: dict) -> Decimal | None:
+    found = []
+    for key, raw in skus.items():
+        label = str(key).lower()
+        if _is_input_image(label):
+            found.append(_sku_amount(label, raw))
+    if not found:
+        return None
+    return max(found)
 
 
 def _matches_resolution(label: str, wanted: str, wanted_digits: str) -> bool:

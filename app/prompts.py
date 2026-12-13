@@ -26,8 +26,11 @@ def build_motion_prompt(direction: str, expressiveness: str) -> str:
         raise ValueError("Expressiveness must be low, medium, or high.")
     movement = " ".join(direction.split()) or ("The person speaks directly to the camera.")
     return (
-        f"{movement} Expressiveness: {expressiveness}. "
-        "Stay standing in one place. Do not walk, turn away, or change clothing, "
+        f"The person from the reference image stands still in waist-up portrait framing against "
+        f"a solid flat uniform {CHROMA_GREEN} chroma-key green background, speaking in exact sync "
+        f"with the reference audio. {movement} Expressiveness: {expressiveness}. "
+        "Stay standing in one place. Do not walk, turn away, or change face, clothing, "
         "hair, or identity. Use small natural head movement and accurate lip sync. "
-        "Keep the camera still, the original framing, and a perfectly uniform chroma green backdrop."
+        "Keep the camera completely locked and still, the original waist-up framing, "
+        f"and the uniform flat {CHROMA_GREEN} chroma green backdrop with no shadows."
     )

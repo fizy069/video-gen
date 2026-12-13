@@ -69,9 +69,13 @@ class Router:
                     "data": [
                         {
                             "id": AVATAR_MODEL,
+                            "supported_resolutions": ["480p", "768p", "1080p", "2K"],
+                            "supported_aspect_ratios": ["16:9", "3:4"],
+                            "supported_durations": list(range(5, 31)),
                             "pricing_skus": {
-                                "duration_seconds_1080p": self.video_price,
-                                "duration_seconds_2k": "0.0875",
+                                "duration_seconds_768p": "0.035",
+                                "reference_duration_seconds_768p": self.video_price,
+                                "reference_input_images": "0.04",
                             },
                         }
                     ]
@@ -89,8 +93,9 @@ class Router:
         if path.endswith("/videos"):
             self.submissions += 1
             body = json.loads(request.content)
-            assert body["resolution"] == "1080p"
-            assert "aspect_ratio" not in body
+            assert body["resolution"] == "768p"
+            assert body["duration"] == 5
+            assert body["aspect_ratio"] == "3:4"
             image, audio = body["input_references"]
             assert image["image_url"]["url"].startswith("data:image/png;base64,")
             assert audio["audio_url"]["url"].startswith("data:audio/wav;base64,")
@@ -105,7 +110,7 @@ class Router:
                 fake_performance(self.video, 0.5)
             return httpx.Response(200, content=self.video.read_bytes())
         assert "/videos/job-" in path
-        return httpx.Response(200, json={"status": self.response, "usage": {"cost": self.video_price}})
+        return httpx.Response(200, json={"status": self.response, "usage": {"cost": "0.25"}})
 
 
 @pytest.fixture
@@ -153,8 +158,29 @@ def test_split_preserves_words():
 
 def test_catalog():
     assert quote_avatar({"pricing_skus": {"duration_seconds_2k": "0.09"}}, Decimal(20)) is None
-    assert quote_avatar({"pricing_skus": {"duration_seconds_1080p": "0.05"}}, Decimal("20.01")) == Decimal(
-        "1.05"
+    assert quote_avatar(
+        {"pricing_skus": {"duration_seconds_768p": "0.05"}}, Decimal("20.01")
+    ) == Decimal("1.05")
+    assert quote_avatar(
+        {
+            "supported_durations": list(range(5, 31)),
+            "pricing_skus": {
+                "duration_seconds_768p": "0.035",
+                "reference_duration_seconds_768p": "0.05",
+                "reference_input_images": "0.04",
+            },
+        },
+        Decimal("4.9"),
+    ) == Decimal("0.29")
+    assert (
+        quote_avatar(
+            {
+                "supported_durations": list(range(5, 31)),
+                "pricing_skus": {"reference_duration_seconds_768p": "0.05"},
+            },
+            Decimal(31),
+        )
+        is None
     )
     assert quote_avatar(
         {"pricing_skus": {"cents_per_second_output": "5", "minimum_cents_per_generation": "20"}}, Decimal(1)
@@ -250,7 +276,7 @@ def test_real_exports_resume_review_and_reuse(studio):
     pid = prepare(s)
     router.response = "pending"
     view = run(s, s.quote_first_clip(pid))
-    assert Decimal(view["budget"]["pending"]) == Decimal("0.05")
+    assert Decimal(view["budget"]["pending"]) == Decimal("0.29")
     assert Decimal(view["budget"]["reserved"]) == 0
     with pytest.raises(StudioError):
         s.run_quote(pid, view["quotes"][0]["id"])
@@ -272,7 +298,7 @@ def test_real_exports_resume_review_and_reuse(studio):
     assert router.portraits == 1 and router.submissions == 3
     for row in view["sections"]:
         verify_video(Path(row["export_path"]), 0.5)
-    assert Decimal(view["budget"]["spent"]) == Decimal(".164")
+    assert Decimal(view["budget"]["spent"]) == Decimal(".764")
     sid = view["sections"][0]["id"]
     s.add_photo(pid, "new.png", photo("orange"), sid)
     s.update_section(pid, sid, {"center_x": 0.3, "pan_x": 0.04})

@@ -89,6 +89,8 @@ class OpenRouterProvider:
         audio_bytes: bytes,
         audio_mime: str,
         resolution: str,
+        duration: int | None = None,
+        aspect_ratio: str | None = None,
     ) -> SubmitResult:
         self.ensure_configured()
         payload = {
@@ -106,6 +108,10 @@ class OpenRouterProvider:
                 },
             ],
         }
+        if duration is not None:
+            payload["duration"] = duration
+        if aspect_ratio is not None:
+            payload["aspect_ratio"] = aspect_ratio
         response = self._request("POST", f"{self.base_url}/videos", json=payload, uncertain=True)
         body = _submit_body(response)
         external_id = str(body.get("id") or "")
